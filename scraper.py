@@ -16,15 +16,15 @@ def scrape_books():
 
   for page in range(1, 51):
     url = f"https://books.toscrape.com/catalogue/page-{page}.html"
-    print(f"Парсимо сторінку {page} з 50...")
+    print(f"Scraping page {page} of 50...")
 
     try:
       response = requests.get(url, headers=headers, timeout=10)
       if response.status_code != 200:
-        print("Сторінки закінчились.")
+        print("No more pages left.")
         break
     except requests.RequestException as e:
-      print(f"Помилка з'єднання на сторінці {page}: {e}")
+      print(f"Connection error on page {page}: {e}")
       break
 
     response.encoding = "utf-8"
@@ -48,7 +48,7 @@ def scrape_books():
 
 def save_data(books):
   if not books:
-    print("Немає даних для збереження.")
+    print("No data to save.")
     return
 
   output_dir = Path("data")
@@ -76,7 +76,8 @@ def save_data(books):
         books,
     )
 
-  print(f"Готово! Успішно збережено {len(books)} книг у CSV, Excel та SQLite.")
+  print(f"Done! Successfully saved {len(books)} books to CSV, Excel, and SQLite"
+      " in 'data/'.")
 
 
 if __name__ == "__main__":
