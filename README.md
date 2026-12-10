@@ -1,36 +1,46 @@
 # Books Catalogue Web Scraper
 
-Автоматизований парсер на Python для збору даних про товари (назва, ціна, наявність) із багатосторінкового каталогу та експорту у зручні для бізнесу формати.
+An automated Python web scraper for extracting product data (title, price, availability) from a multi-page catalogue and exporting it into business-ready formats.
 
-## Можливості
-* Обхід пагінації (збір даних з усіх сторінок каталогу).
-* Очищення та приведення даних до потрібних типів (ціни конвертуються у числовий формат `float`).
-* Захист від дублікатів під час запису в базу даних.
-* Експорт результатів одразу у три формати: **CSV**, **Excel (.xlsx)** та **SQLite (.db)**.
+## Features
+* Pagination handling (collects data across all catalogue pages).
+* Data cleaning and type casting (prices are converted to numeric `float` format).
+* Duplicate prevention when writing records to the database.
+* Simultaneous export to three formats: **CSV**, **Excel (.xlsx)**, and **SQLite (.db)**.
 
-## Технології
+## Technologies
 * **Python 3**
-* **Requests** — HTTP-запити до сервера
-* **BeautifulSoup4** — парсинг HTML-дерева
-* **Pandas & OpenPyXL** — обробка таблиць та збереження у CSV/Excel
-* **SQLite3** — збереження у реляційну базу даних
+* **Requests** — HTTP requests to the server
+* **BeautifulSoup4** — HTML tree parsing
+* **Pandas & OpenPyXL** — tabular data processing and exporting to CSV/Excel
+* **SQLite3** — storing data in a relational database
 
-## Як запустити проєкт
-1. Клонуйте репозиторій:
+## Example Output
+
+| Title | Price (£) | Availability |
+| :--- | :---: | :--- |
+| A Light in the Attic | 51.77 | In stock |
+| Tipping the Velvet | 53.74 | In stock |
+
+## How to Run
+1. Clone the repository and navigate to the project folder:
    ```bash
-   git clone https://github.com/Tvinny-sun/books-catalogue-web-scraper
+   git clone https://github.com
+   cd books-catalogue-web-scraper
    ```
-2. Створіть та активуйте віртуальне середовище:
+2. Create and activate a virtual environment:
    ```bash
    python -m venv .venv
-   # Для Windows:
+   # For Windows:
    .venv\Scripts\activate
+   # For macOS/Linux:
+   source .venv/bin/activate
    ```
-3. Встановіть залежності:
+3. Install dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-4. Запустіть скрипт:
+4. Run the script:
    ```bash
    python scraper.py
    ```
