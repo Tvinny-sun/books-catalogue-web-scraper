@@ -18,7 +18,7 @@
 ## Як запустити проєкт
 1. Клонуйте репозиторій:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/Tvinny-sun/books-catalogue-web-scraper
    ```
 2. Створіть та активуйте віртуальне середовище:
    ```bash
