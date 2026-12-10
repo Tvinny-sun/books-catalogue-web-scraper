@@ -13,7 +13,7 @@ headers = {
 all_books = []
 
 for page in range(1, 51):
-  url = f"https://toscrape.com{page}.html"
+  url = f"https://books.toscrape.com/catalogue/page-{page}.html"
   print(f"Парсимо сторінку {page} з 50...")
 
   response = requests.get(url, headers=headers)
