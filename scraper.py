@@ -3,6 +3,7 @@ import time
 from bs4 import BeautifulSoup
 import pandas as pd
 import requests
+from pathlib import Path
 
 
 def scrape_books():
@@ -49,6 +50,9 @@ def save_data(books):
   if not books:
     print("Немає даних для збереження.")
     return
+
+  output_dir = Path("data")
+  output_dir.mkdir(exist_ok=True)
 
   df = pd.DataFrame(books)
   df.to_csv("all_books.csv", index=False, encoding="utf-8-sig")
