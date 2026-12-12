@@ -1,9 +1,9 @@
 # Books Catalogue Web Scraper
 
-![Python](https://img.shields.io/badge/python-%233670A0.svg?style=for-the-badge&logo=python&logoColor=ffdd54)(https://www.python.org/)
-![BeautifulSoup4](https://img.shields.io/badge/BeautifulSoup4-43B02A?style=for-the-badge)(https://www.crummy.com/software/BeautifulSoup/bs4/doc/)
-![Pandas](https://img.shields.io/badge/Pandas-%23150458.svg?style=for-the-badge&logo=pandas&logoColor=white)(https://pandas.pydata.org/)
-![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)(https://www.sqlite.org/)
+[![Python](https://img.shields.io/badge/python-%233670A0.svg?style=for-the-badge&logo=python&logoColor=ffdd54)](https://www.python.org/)
+[![BeautifulSoup4](https://img.shields.io/badge/BeautifulSoup4-43B02A?style=for-the-badge)](https://www.crummy.com/software/BeautifulSoup/bs4/doc/)
+[![Pandas](https://img.shields.io/badge/Pandas-%23150458.svg?style=for-the-badge&logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 
