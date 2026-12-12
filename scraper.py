@@ -54,9 +54,17 @@ def save_data(books):
   output_dir = Path("data")
   output_dir.mkdir(exist_ok=True)
 
+  total_scraped = len(books)
   df = pd.DataFrame(books)
-  df.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
-  df.to_excel(output_dir / "all_books.xlsx", index=False)
+  df_unique = df.drop_duplicates(subset=["title"], keep="last")
+
+  df_unique.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
+  df_unique.to_excel(output_dir / "all_books.xlsx", index=False)
+
+  unique_count = len(df_unique)
+  duplicates_count = total_scraped - unique_count
+
+  unique_books = df_unique.to_dict(orient="records")
 
   with sqlite3.connect(output_dir / "all_books.db") as conn:
     cur = conn.cursor()
@@ -70,14 +78,22 @@ def save_data(books):
         """)
     cur.executemany(
         """
-            INSERT OR IGNORE INTO books (title, price_gbp, availability)
+            INSERT INTO books (title, price_gbp, availability)
             VALUES (:title, :price_gbp, :availability)
+            ON CONFLICT(title) DO UPDATE SET
+                price_gbp = excluded.price_gbp,
+                availability = excluded.availability
         """,
-        books,
+        unique_books,
     )
+    total_in_db = cur.execute("SELECT COUNT(*) FROM books").fetchone()[0]
 
-  print(f"Done! Successfully saved {len(books)} books to CSV, Excel, and SQLite"
-      " in 'data/'.")
+  print("\n--- Scraping Summary ---")
+  print(f"Total items scraped: {total_scraped}")
+  print(f"Unique items saved:  {unique_count}")
+  print(f"Duplicates removed:  {duplicates_count}")
+  print(f"Total records in DB: {total_in_db}")
+  print(f"Files updated in '{output_dir}/' (CSV, Excel, SQLite).")
 
 
 if __name__ == "__main__":
