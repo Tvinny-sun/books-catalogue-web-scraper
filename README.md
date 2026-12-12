@@ -25,7 +25,7 @@ An automated Python web scraper for extracting product data (title, price, avail
 ## How to Run
 1. Clone the repository and navigate to the project folder:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/Tvinny-sun/books-catalogue-web-scraper
    cd books-catalogue-web-scraper
    ```
 2. Create and activate a virtual environment:
