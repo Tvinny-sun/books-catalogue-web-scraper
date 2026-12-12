@@ -3,17 +3,18 @@
 An automated Python web scraper for extracting product data (title, price, availability) from a multi-page catalogue and exporting it into business-ready formats.
 
 ## Features
-* Pagination handling (collects data across all catalogue pages).
-* Data cleaning and type casting (prices are converted to numeric `float` format).
-* Duplicate prevention when writing records to the database.
-* Simultaneous export to three formats: **CSV**, **Excel (.xlsx)**, and **SQLite (.db)**.
+* **Resilient HTTP Requests:** Uses `requests.Session` with automatic retries and exponential backoff (`urllib3.util.retry.Retry`) to handle transient network and server errors gracefully.
+* **Smart Pagination:** Iterates across all catalogue pages and stops cleanly upon reaching a `404` response.
+* **Data Cleaning & Deduplication:** Converts prices to numeric `float` format and removes duplicate entries via `pandas` before saving, ensuring consistent records across all outputs.
+* **Database Upsert:** Uses SQLite `ON CONFLICT DO UPDATE` to insert new books and automatically refresh prices and stock status on subsequent runs.
+* **Multi-Format Export:** Saves cleaned results simultaneously to **CSV**, **Excel (.xlsx)**, and **SQLite (.db)** inside a local `data/` directory (ignored in Git) and prints a detailed scraping summary.
 
 ## Technologies
 * **Python 3**
-* **Requests** — HTTP requests to the server
+* **Requests & urllib3** — HTTP session pooling and automatic retry handling
 * **BeautifulSoup4** — HTML tree parsing
-* **Pandas & OpenPyXL** — tabular data processing and exporting to CSV/Excel
-* **SQLite3** — storing data in a relational database
+* **Pandas & OpenPyXL** — data deduplication, processing, and exporting to CSV/Excel
+* **SQLite3** — relational storage with upsert conflict resolution
 
 ## Example Output
 
@@ -40,7 +41,7 @@ An automated Python web scraper for extracting product data (title, price, avail
    ```bash
    pip install -r requirements.txt
    ```
-4. Run the script:
+4. Run the script (output files will be generated in the `data/` folder):
    ```bash
    python scraper.py
    ```
