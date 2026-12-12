@@ -16,6 +16,20 @@ An automated Python web scraper for extracting product data (title, price, avail
 * **Pandas & OpenPyXL** — data deduplication, processing, and exporting to CSV/Excel
 * **SQLite3** — relational storage with upsert conflict resolution
 
+## Console Output
+```text
+Scraping page 1 of 50...
+...
+Scraping page 50 of 50...
+
+--- Scraping Summary ---
+Total items scraped: 1000
+Unique items saved:  999
+Duplicates removed:  1
+Total records in DB: 999
+Files updated in 'data/' (CSV, Excel, SQLite).
+```
+
 ## Example Output
 
 | Title | Price (£) | Availability |
