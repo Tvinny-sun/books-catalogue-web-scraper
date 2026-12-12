@@ -4,7 +4,7 @@
 ![BeautifulSoup4](https://img.shields.io/badge/BeautifulSoup4-43B02A?style=for-the-badge)
 ![Pandas](https://img.shields.io/badge/Pandas-%23150458.svg?style=for-the-badge&logo=pandas&logoColor=white)
 ![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 
 An automated Python web scraper for extracting product data (title, price, availability) from a multi-page catalogue and exporting it into business-ready formats.
