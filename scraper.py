@@ -4,14 +4,31 @@ from bs4 import BeautifulSoup
 import pandas as pd
 import requests
 from pathlib import Path
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-
-def scrape_books():
-  headers = {
+def create_session() -> requests.Session:
+  session = requests.Session()
+  session.headers.update({
       "User-Agent": (
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
       )
-  }
+  })
+
+  retry_strategy = Retry(
+      total=3,
+      backoff_factor=1,  # паузи: 1с, 2с, 4с
+      status_forcelist=[429, 500, 502, 503, 504],
+      allowed_methods=["GET"],
+  )
+
+  adapter = HTTPAdapter(max_retries=retry_strategy)
+  session.mount("https://", adapter)
+  session.mount("http://", adapter)
+  return session
+
+def scrape_books():
+  session = create_session()
   all_books = []
 
   for page in range(1, 51):
@@ -19,13 +36,14 @@ def scrape_books():
     print(f"Scraping page {page} of 50...")
 
     try:
-      response = requests.get(url, headers=headers, timeout=10)
-      if response.status_code != 200:
+      response = session.get(url, timeout=10)
+      if response.status_code == 404:
         print("No more pages left.")
         break
+      response.raise_for_status()
     except requests.RequestException as e:
       print(f"Connection error on page {page}: {e}")
-      break
+      continue
 
     response.encoding = "utf-8"
     soup = BeautifulSoup(response.text, "html.parser")
