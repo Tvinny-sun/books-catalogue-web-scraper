@@ -55,10 +55,10 @@ def save_data(books):
   output_dir.mkdir(exist_ok=True)
 
   df = pd.DataFrame(books)
-  df.to_csv("all_books.csv", index=False, encoding="utf-8-sig")
-  df.to_excel("all_books.xlsx", index=False)
+  df.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
+  df.to_excel(output_dir / "all_books.xlsx", index=False)
 
-  with sqlite3.connect("all_books.db") as conn:
+  with sqlite3.connect(output_dir / "all_books.db") as conn:
     cur = conn.cursor()
     cur.execute("""
             CREATE TABLE IF NOT EXISTS books (
