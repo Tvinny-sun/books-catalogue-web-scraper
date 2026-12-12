@@ -6,6 +6,7 @@ import requests
 from pathlib import Path
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from urllib.parse import urljoin
 
 def create_session() -> requests.Session:
   session = requests.Session()
@@ -51,12 +52,14 @@ def scrape_books():
 
     for book in books_html:
       title = book.h3.a["title"]
+      relative_url = book.h3.a["href"]
+      book_url = urljoin(url, relative_url)
       price_text = book.find("p", class_="price_color").text
       price = float(price_text.replace("£", "").strip())
       availability = book.find("p", class_="instock availability").text.strip()
 
       all_books.append(
-          {"title": title, "price_gbp": price, "availability": availability}
+          {"title": title, "price_gbp": price, "availability": availability, "url": book_url}
       )
 
     time.sleep(1)
@@ -74,7 +77,7 @@ def save_data(books):
 
   total_scraped = len(books)
   df = pd.DataFrame(books)
-  df_unique = df.drop_duplicates(subset=["title"], keep="last")
+  df_unique = df.drop_duplicates(subset=["url"], keep="last")
 
   df_unique.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
   df_unique.to_excel(output_dir / "all_books.xlsx", index=False)
@@ -89,16 +92,18 @@ def save_data(books):
     cur.execute("""
             CREATE TABLE IF NOT EXISTS books (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT UNIQUE,
+                title TEXT,
                 price_gbp REAL,
-                availability TEXT
+                availability TEXT,
+                url TEXT UNIQUE
             )
         """)
     cur.executemany(
         """
-            INSERT INTO books (title, price_gbp, availability)
-            VALUES (:title, :price_gbp, :availability)
-            ON CONFLICT(title) DO UPDATE SET
+            INSERT INTO books (title, price_gbp, availability, url)
+            VALUES (:title, :price_gbp, :availability, :url)
+            ON CONFLICT(url) DO UPDATE SET
+                title = excluded.title,
                 price_gbp = excluded.price_gbp,
                 availability = excluded.availability
         """,
