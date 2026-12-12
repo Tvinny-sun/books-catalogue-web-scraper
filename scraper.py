@@ -17,7 +17,7 @@ def create_session() -> requests.Session:
 
   retry_strategy = Retry(
       total=3,
-      backoff_factor=1,  # паузи: 1с, 2с, 4с
+      backoff_factor=1,
       status_forcelist=[429, 500, 502, 503, 504],
       allowed_methods=["GET"],
   )
