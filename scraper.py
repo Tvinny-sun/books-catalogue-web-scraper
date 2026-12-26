@@ -93,7 +93,7 @@ def get_next_page_url(soup: BeautifulSoup, current_url: str) -> str | None:
 def scrape_books():
     session = create_session()
     all_books = []
-    current_url = "https://toscrape.com"
+    current_url = "https://books.toscrape.com/"
     visited_urls = set()
     page_count = 0
     max_pages = 1000
