@@ -135,68 +135,57 @@ def fetch_page(
 
     return None
 
-def scrape_books():
+def scrape_books(db_path: Path, start_url: str) -> int:
     session = create_session()
-    all_books = []
-    current_url = "https://books.toscrape.com/"
-    visited_urls = set()
+    current_url: str | None = get_resume_url(db_path, start_url)
+    if current_url != start_url:
+        print(f"Resuming from checkpoint: {current_url}")
+
+    visited_urls: set[str] = set()
     page_count = 0
     max_pages = 1000
+    total_scraped = 0
 
     while current_url and page_count < max_pages:
         if current_url in visited_urls:
             print(f"Loop detected at {current_url}. Stopping.")
             break
-
         visited_urls.add(current_url)
+
         page_count += 1
         print(f"Scraping page {page_count}: {current_url}")
 
         html = fetch_page(session, current_url, PROXIES_LIST)
         if not html:
             break
-        
+
         soup = BeautifulSoup(html, "html.parser")
         books_html = soup.find_all("article", class_="product_pod")
-
         if not books_html:
             print("No items found on page. Stopping.")
             break
 
+        page_items: list[dict] = []
         for book in books_html:
             item = parse_book_card(book, current_url)
             if item:
-                all_books.append(item)
+                page_items.append(item)
 
-        current_url = get_next_page_url(soup, current_url)
+        next_url = get_next_page_url(soup, current_url)
+        save_checkpoint(db_path, page_items, next_url)
 
-    return all_books
+        total_scraped += len(page_items)
+        current_url = next_url
 
+    return total_scraped
 
-def save_data(books):
-  if not books:
-    print("No data to save.")
-    return
+DB_PATH = Path("data") / "all_books.db"
 
-  output_dir = Path("data")
-  output_dir.mkdir(exist_ok=True)
-
-  total_scraped = len(books)
-  df = pd.DataFrame(books)
-  df_unique = df.drop_duplicates(subset=["url"], keep="last")
-
-  df_unique.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
-  df_unique.to_excel(output_dir / "all_books.xlsx", index=False)
-
-  unique_count = len(df_unique)
-  duplicates_count = total_scraped - unique_count
-
-  unique_books = df_unique.to_dict(orient="records")
-
-  with sqlite3.connect(output_dir / "all_books.db") as conn:
-    cur = conn.cursor()
-    cur.execute("""
-            CREATE TABLE IF NOT EXISTS books (
+def init_db(db_path: Path) -> None:
+    db_path.parent.mkdir(exist_ok=True)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS items (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT,
                 price_gbp REAL,
@@ -204,27 +193,71 @@ def save_data(books):
                 url TEXT UNIQUE
             )
         """)
-    cur.executemany(
-        """
-            INSERT INTO books (title, price_gbp, availability, url)
-            VALUES (:title, :price_gbp, :availability, :url)
-            ON CONFLICT(url) DO UPDATE SET
-                title = excluded.title,
-                price_gbp = excluded.price_gbp,
-                availability = excluded.availability
-        """,
-        unique_books,
-    )
-    total_in_db = cur.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS state (
+                key TEXT PRIMARY KEY,
+                val TEXT
+            )
+        """)
 
-  print("\n--- Scraping Summary ---")
-  print(f"Total items scraped: {total_scraped}")
-  print(f"Unique items saved:  {unique_count}")
-  print(f"Duplicates removed:  {duplicates_count}")
-  print(f"Total records in DB: {total_in_db}")
-  print(f"Files updated in '{output_dir}/' (CSV, Excel, SQLite).")
+def get_resume_url(db_path: Path, default_url: str) -> str:
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT val FROM state WHERE key = 'next_url'"
+        ).fetchone()
+    return row[0] if row and row[0] else default_url
+
+
+def save_checkpoint(db_path: Path, items: list[dict], next_url: str | None) -> None:
+    with sqlite3.connect(db_path) as conn:
+        if items:
+            conn.executemany(
+                """
+                INSERT INTO items (title, price_gbp, availability, url)
+                VALUES (:title, :price_gbp, :availability, :url)
+                ON CONFLICT(url) DO UPDATE SET
+                    title = excluded.title,
+                    price_gbp = excluded.price_gbp,
+                    availability = excluded.availability
+                """,
+                items,
+            )
+        if next_url:
+            conn.execute(
+                """
+                INSERT INTO state (key, val) VALUES ('next_url', ?)
+                ON CONFLICT(key) DO UPDATE SET val = excluded.val
+                """,
+                (next_url,),
+            )
+        else:
+            conn.execute("DELETE FROM state WHERE key = 'next_url'")
+
+
+def export_data(db_path: Path, scraped_in_session: int) -> None:
+    output_dir = db_path.parent
+    with sqlite3.connect(db_path) as conn:
+        df = pd.read_sql_query(
+            "SELECT title, price_gbp, availability, url FROM items",
+            conn,
+        )
+
+    if df.empty:
+        print("No data in database to export.")
+        return
+
+    df.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
+    df.to_excel(output_dir / "all_books.xlsx", index=False)
+
+    print("\n--- Scraping Summary ---")
+    print(f"Items processed in this run: {scraped_in_session}")
+    print(f"Total unique records in DB: {len(df)}")
+    print(f"Files exported to '{output_dir}/' (CSV, Excel, SQLite).")
 
 
 if __name__ == "__main__":
-  data = scrape_books()
-  save_data(data)
+    START_URL = "https://books.toscrape.com/"
+    init_db(DB_PATH)
+    scraped_count = scrape_books(DB_PATH, START_URL)
+    export_data(DB_PATH, scraped_count)
+
