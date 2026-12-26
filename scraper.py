@@ -78,36 +78,62 @@ def parse_book_card(book: Tag, base_url: str) -> dict | None:
         "url": book_url,
     }
 
+def get_next_page_url(soup: BeautifulSoup, current_url: str) -> str | None:
+    next_link = soup.select_one("li.next a")
+    if not next_link:
+        return None
+
+    href = next_link.get("href")
+    if not href or str(href).startswith(("#", "javascript:")):
+        return None
+
+    return urljoin(current_url, str(href).strip())
+
+
 def scrape_books():
-  session = create_session()
-  all_books = []
+    session = create_session()
+    all_books = []
+    current_url = "https://toscrape.com"
+    visited_urls = set()
+    page_count = 0
+    max_pages = 1000
 
-  for page in range(1, 51):
-    url = f"https://books.toscrape.com/catalogue/page-{page}.html"
-    print(f"Scraping page {page} of 50...")
+    while current_url and page_count < max_pages:
+        if current_url in visited_urls:
+            print(f"Loop detected at {current_url}. Stopping.")
+            break
 
-    try:
-      response = session.get(url, timeout=10)
-      if response.status_code == 404:
-        print("No more pages left.")
-        break
-      response.raise_for_status()
-    except requests.RequestException as e:
-      print(f"Connection error on page {page}: {e}")
-      continue
+        visited_urls.add(current_url)
+        page_count += 1
+        print(f"Scraping page {page_count}: {current_url}")
 
-    response.encoding = "utf-8"
-    soup = BeautifulSoup(response.text, "html.parser")
-    books_html = soup.find_all("article", class_="product_pod")
+        try:
+            response = session.get(current_url, timeout=10)
+            if response.status_code == 404:
+                print("Page not found (404). Stopping.")
+                break
+            response.raise_for_status()
+        except requests.RequestException as e:
+            print(f"Connection error on {current_url}: {e}")
+            break
 
-    for book in books_html:
-        item = parse_book_card(book, url)
-        if item:
-            all_books.append(item)
+        response.encoding = "utf-8"
+        soup = BeautifulSoup(response.text, "html.parser")
+        books_html = soup.find_all("article", class_="product_pod")
 
-    time.sleep(1)
+        if not books_html:
+            print("No items found on page. Stopping.")
+            break
 
-  return all_books
+        for book in books_html:
+            item = parse_book_card(book, current_url)
+            if item:
+                all_books.append(item)
+
+        current_url = get_next_page_url(soup, current_url)
+        time.sleep(1)
+
+    return all_books
 
 
 def save_data(books):
