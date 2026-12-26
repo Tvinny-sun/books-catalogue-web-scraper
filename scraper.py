@@ -9,8 +9,6 @@ import pandas as pd
 import requests
 import urllib3
 from bs4 import BeautifulSoup, Tag
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 
 USER_AGENTS = [
@@ -31,15 +29,6 @@ def create_session() -> requests.Session:
         "Accept-Language": "uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7",
         "Connection": "keep-alive",
     })
-    retry_strategy = Retry(
-        total=3,
-        backoff_factor=1,
-        status_forcelist=[500, 502, 503, 504],
-        allowed_methods=["GET"],
-    )
-    adapter = HTTPAdapter(max_retries=retry_strategy)
-    session.mount("https://", adapter)
-    session.mount("http://", adapter)
     return session
 
 def safe_text(element: Tag, selector: str, default: str = "") -> str:
@@ -51,7 +40,9 @@ def safe_attr(element: Tag, selector: str, attr: str, default: str = "") -> str:
     if not found:
         return default
     value = found.get(attr)
-    return str(value).strip() if value else default
+    if isinstance(value, list):
+        return " ".join(str(item) for item in value).strip()
+    return str(value).strip() if value is not None else default
 
 def clean_price(raw_price: str) -> float | None:
     if not raw_price:
@@ -122,6 +113,12 @@ def fetch_page(
             if response.status_code in (403, 429):
                 wait_time = random.uniform(30, 60) * attempt
                 print(f"Blocked ({response.status_code}) on {url}. Waiting {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})...")
+                time.sleep(wait_time)
+                continue
+            
+            if response.status_code in (500, 502, 503, 504):
+                wait_time = random.uniform(5, 10) * attempt
+                print(f"Server error ({response.status_code}) on {url}. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})...")
                 time.sleep(wait_time)
                 continue
 
