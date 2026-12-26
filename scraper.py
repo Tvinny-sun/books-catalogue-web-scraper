@@ -2,6 +2,7 @@ import random
 import re
 import sqlite3
 import time
+import hashlib
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -20,6 +21,8 @@ USER_AGENTS = [
 ]
 
 PROXIES_LIST: list[str] = []
+CACHE_DIR = Path("data") / "html_cache"
+USE_CACHE = True
 
 def create_session() -> requests.Session:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -92,12 +95,26 @@ def get_next_page_url(soup: BeautifulSoup, current_url: str) -> str | None:
 
     return urljoin(current_url, str(href).strip())
 
+def get_cache_path(url: str, cache_dir: Path = CACHE_DIR) -> Path:
+    url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
+    return cache_dir / f"{url_hash}.html"
+
+def get_cache_path(url: str, cache_dir: Path = CACHE_DIR) -> Path:
+    url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
+    return cache_dir / f"{url_hash}.html"
+
 def fetch_page(
     session: requests.Session,
     url: str,
     proxies_list: list[str] | None = None,
     max_ban_retries: int = 3,
+    use_cache: bool = False,
 ) -> str | None:
+    cache_file = get_cache_path(url)
+    if use_cache and cache_file.exists():
+        print(f"  [CACHE] Loaded from {cache_file.name}")
+        return cache_file.read_text(encoding="utf-8")
+
     for attempt in range(1, max_ban_retries + 1):
         session.headers["User-Agent"] = random.choice(USER_AGENTS)
         proxy_url = random.choice(proxies_list) if proxies_list else None
@@ -112,20 +129,32 @@ def fetch_page(
 
             if response.status_code in (403, 429):
                 wait_time = random.uniform(30, 60) * attempt
-                print(f"Blocked ({response.status_code}) on {url}. Waiting {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})...")
+                print(
+                    f"Blocked ({response.status_code}) on {url}. "
+                    f"Waiting {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})..."
+                )
                 time.sleep(wait_time)
                 continue
-            
+
             if response.status_code in (500, 502, 503, 504):
                 wait_time = random.uniform(5, 10) * attempt
-                print(f"Server error ({response.status_code}) on {url}. Retrying in {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})...")
+                print(
+                    f"Server error ({response.status_code}) on {url}. "
+                    f"Retrying in {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})..."
+                )
                 time.sleep(wait_time)
                 continue
 
             response.raise_for_status()
             response.encoding = response.apparent_encoding or "utf-8"
+            html = response.text
+
+            if use_cache:
+                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                cache_file.write_text(html, encoding="utf-8")
+
             time.sleep(random.uniform(1.5, 3.5))
-            return response.text
+            return html
 
         except requests.RequestException as e:
             print(f"Request error on {url}: {e}")
@@ -155,7 +184,7 @@ def scrape_books(db_path: Path, start_url: str) -> int:
         page_count += 1
         print(f"Scraping page {page_count}: {current_url}")
 
-        html = fetch_page(session, current_url, PROXIES_LIST)
+        html = fetch_page(session, current_url, PROXIES_LIST, use_cache=USE_CACHE)
         if not html:
             break
 
