@@ -1,6 +1,6 @@
 import sqlite3
 import time
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 import pandas as pd
 import requests
 from pathlib import Path
@@ -28,6 +28,36 @@ def create_session() -> requests.Session:
   session.mount("http://", adapter)
   return session
 
+def safe_text(element: Tag, selector: str, default: str = "") -> str:
+    found = element.select_one(selector)
+    return found.get_text(strip=True) if found else default
+
+def safe_attr(element: Tag, selector: str, attr: str, default: str = "") -> str:
+    found = element.select_one(selector)
+    if not found:
+        return default
+    value = found.get(attr)
+    return str(value).strip() if value else default
+
+def parse_book_card(book: Tag, base_url: str) -> dict | None:
+    title = safe_attr(book, "h3 a", "title") or safe_text(book, "h3 a")
+    relative_url = safe_attr(book, "h3 a", "href")
+
+    if not title or not relative_url:
+        return None
+
+    book_url = urljoin(base_url, relative_url)
+    price_text = safe_text(book, "p.price_color", default="0")
+    price = float(price_text.replace("£", "").strip())
+    availability = safe_text(book, "p.instock.availability", default="Unknown")
+
+    return {
+        "title": title,
+        "price_gbp": price,
+        "availability": availability,
+        "url": book_url,
+    }
+
 def scrape_books():
   session = create_session()
   all_books = []
@@ -51,16 +81,9 @@ def scrape_books():
     books_html = soup.find_all("article", class_="product_pod")
 
     for book in books_html:
-      title = book.h3.a["title"]
-      relative_url = book.h3.a["href"]
-      book_url = urljoin(url, relative_url)
-      price_text = book.find("p", class_="price_color").text
-      price = float(price_text.replace("£", "").strip())
-      availability = book.find("p", class_="instock availability").text.strip()
-
-      all_books.append(
-          {"title": title, "price_gbp": price, "availability": availability, "url": book_url}
-      )
+        item = parse_book_card(book, url)
+        if item:
+            all_books.append(item)
 
     time.sleep(1)
 
