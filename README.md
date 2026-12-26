@@ -7,42 +7,41 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 
-An automated Python web scraper for extracting product data (title, price, availability) from a multi-page catalogue and exporting it into business-ready formats.
+A production-ready Python web scraping template for extracting structured product data from static HTML websites with complex or irregular layouts and exporting it into business-ready formats.
 
-## Features
-* **Resilient HTTP Requests:** Uses `requests.Session` with automatic retries and exponential backoff (`urllib3.util.retry.Retry`) to handle transient network and server errors gracefully.
-* **Smart Pagination:** Iterates across all catalogue pages and stops cleanly upon reaching a `404` response.
-* **Data Cleaning & Deduplication:** Converts prices to numeric `float` format and removes duplicate entries via `pandas` before saving, ensuring consistent records across all outputs.
-* **Database Upsert:** Uses SQLite `ON CONFLICT DO UPDATE` to insert new books and automatically refresh prices and stock status on subsequent runs.
-* **Multi-Format Export:** Saves cleaned results simultaneously to **CSV**, **Excel (.xlsx)**, and **SQLite (.db)** inside a local `data/` directory (ignored in Git) and prints a detailed scraping summary.
+## Key Features
+* **Fault-Tolerant HTML Parsing:** Safely extracts text and attributes (`safe_text`, `safe_attr`), preventing crashes when tags, prices, or attributes are missing or mixed with ad blocks.
+* **Universal Price Normalization:** Cleans whitespace, non-breaking spaces, currency symbols, and price ranges using regex (`clean_price`), converting values into standardized `float` numbers.
+* **Smart & Safe Pagination:** Dynamically follows "Next" links via `urljoin` while protecting against infinite loops (`visited_urls`), page depth limits (`max_pages`), anchor links, and broken URLs.
+* **Anti-Ban & Network Resilience:** Features automatic encoding detection (`apparent_encoding`), broken SSL handling, randomized request delays, `User-Agent` rotation, optional proxy rotation (`PROXIES_LIST`), and adaptive backoff retries on `403`/`429` bans and `5xx` server errors.
+* **Incremental SQLite Checkpoints & Resume:** Saves scraped items (`ON CONFLICT DO UPDATE`) and pagination progress (`state` table) after every single page. If interrupted by network failure, the scraper automatically resumes from the last saved checkpoint.
+* **Local HTML Disk Caching:** Includes a debug mode (`USE_CACHE`) that caches downloaded HTML pages locally via MD5 URL hashing to test selectors offline without hitting the server.
+* **Commercial Excel Formatting:** Exports sorted data to **CSV**, **SQLite (.db)**, and styled **Excel (.xlsx)** via `openpyxl`—complete with a frozen dark-blue header, auto-filters, zebra striping, grid borders, currency formatting (`£#,##0.00`), clickable hyperlinks, and conditional status highlighting (`In stock` / `Out of stock`).
 
 ## Technologies
 * **Python 3**
-* **Requests & urllib3** — HTTP session pooling and automatic retry handling
-* **BeautifulSoup4** — HTML tree parsing
-* **Pandas & OpenPyXL** — data deduplication, processing, and exporting to CSV/Excel
-* **SQLite3** — relational storage with upsert conflict resolution
+* **Requests & urllib3** — HTTP session management, header/proxy rotation, and retry logic
+* **BeautifulSoup4** — resilient DOM parsing
+* **SQLite3** — relational storage with atomic page checkpoints and upsert deduplication
+* **Pandas** — SQL querying and structured data export
+* **OpenPyXL** — automated commercial styling and formatting for Excel reports
 
 ## Console Output
 ```text
-Scraping page 1 of 50...
+Scraping page 1: https://books.toscrape.com/
+Scraping page 2: https://books.toscrape.com/catalogue/page-2.html
 ...
-Scraping page 50 of 50...
+Scraping page 50: https://books.toscrape.com/catalogue/page-50.html
 
 --- Scraping Summary ---
-Total items scraped: 1000
-Unique items saved:  999
-Duplicates removed:  1
-Total records in DB: 999
-Files updated in 'data/' (CSV, Excel, SQLite).
+Items processed in this run: 1000
+Total unique records in DB: 1000
+Files exported to 'data/' (CSV, Excel, SQLite).
 ```
 
 ## Example Output
 
-| Title | Price (£) | Availability |
-| :--- | :---: | :--- |
-| A Light in the Attic | 51.77 | In stock |
-| Tipping the Velvet | 53.74 | In stock |
+![Styled Excel Output](assets/excel_preview.png)
 
 ## How to Run
 1. Clone the repository and navigate to the project folder:
