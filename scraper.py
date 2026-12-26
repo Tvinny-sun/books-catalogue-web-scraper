@@ -1,34 +1,46 @@
+import random
+import re
 import sqlite3
 import time
-from bs4 import BeautifulSoup, Tag
+from pathlib import Path
+from urllib.parse import urljoin
+
 import pandas as pd
 import requests
-from pathlib import Path
+import urllib3
+from bs4 import BeautifulSoup, Tag
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from urllib.parse import urljoin
-import re
+
+
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+]
+
+PROXIES_LIST: list[str] = []
 
 
 def create_session() -> requests.Session:
-  session = requests.Session()
-  session.headers.update({
-      "User-Agent": (
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-      )
-  })
-
-  retry_strategy = Retry(
-      total=3,
-      backoff_factor=1,
-      status_forcelist=[429, 500, 502, 503, 504],
-      allowed_methods=["GET"],
-  )
-
-  adapter = HTTPAdapter(max_retries=retry_strategy)
-  session.mount("https://", adapter)
-  session.mount("http://", adapter)
-  return session
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": random.choice(USER_AGENTS),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Connection": "keep-alive",
+    })
+    retry_strategy = Retry(
+        total=3,
+        backoff_factor=1,
+        status_forcelist=[500, 502, 503, 504],
+        allowed_methods=["GET"],
+    )
+    adapter = HTTPAdapter(max_retries=retry_strategy)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    return session
 
 def safe_text(element: Tag, selector: str, default: str = "") -> str:
     found = element.select_one(selector)
@@ -89,6 +101,42 @@ def get_next_page_url(soup: BeautifulSoup, current_url: str) -> str | None:
 
     return urljoin(current_url, str(href).strip())
 
+def fetch_page(
+    session: requests.Session,
+    url: str,
+    proxies_list: list[str] | None = None,
+    max_ban_retries: int = 3,
+) -> str | None:
+    for attempt in range(1, max_ban_retries + 1):
+        session.headers["User-Agent"] = random.choice(USER_AGENTS)
+        proxy_url = random.choice(proxies_list) if proxies_list else None
+        proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else None
+
+        try:
+            response = session.get(url, timeout=15, verify=False, proxies=proxies)
+
+            if response.status_code == 404:
+                print("Page not found (404). Stopping.")
+                return None
+
+            if response.status_code in (403, 429):
+                wait_time = random.uniform(30, 60) * attempt
+                print(f"Blocked ({response.status_code}) on {url}. Waiting {wait_time:.1f}s (attempt {attempt}/{max_ban_retries})...")
+                time.sleep(wait_time)
+                continue
+
+            response.raise_for_status()
+            response.encoding = response.apparent_encoding or "utf-8"
+            time.sleep(random.uniform(1.5, 3.5))
+            return response.text
+
+        except requests.RequestException as e:
+            print(f"Request error on {url}: {e}")
+            if attempt == max_ban_retries:
+                return None
+            time.sleep(random.uniform(3, 7))
+
+    return None
 
 def scrape_books():
     session = create_session()
@@ -107,18 +155,11 @@ def scrape_books():
         page_count += 1
         print(f"Scraping page {page_count}: {current_url}")
 
-        try:
-            response = session.get(current_url, timeout=10)
-            if response.status_code == 404:
-                print("Page not found (404). Stopping.")
-                break
-            response.raise_for_status()
-        except requests.RequestException as e:
-            print(f"Connection error on {current_url}: {e}")
+        html = fetch_page(session, current_url, PROXIES_LIST)
+        if not html:
             break
-
-        response.encoding = "utf-8"
-        soup = BeautifulSoup(response.text, "html.parser")
+        
+        soup = BeautifulSoup(html, "html.parser")
         books_html = soup.find_all("article", class_="product_pod")
 
         if not books_html:
@@ -131,7 +172,6 @@ def scrape_books():
                 all_books.append(item)
 
         current_url = get_next_page_url(soup, current_url)
-        time.sleep(1)
 
     return all_books
 
