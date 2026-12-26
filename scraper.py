@@ -8,8 +8,10 @@ from urllib.parse import urljoin
 import pandas as pd
 import requests
 import urllib3
+from openpyxl import load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 from bs4 import BeautifulSoup, Tag
-
 
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -18,7 +20,6 @@ USER_AGENTS = [
 ]
 
 PROXIES_LIST: list[str] = []
-
 
 def create_session() -> requests.Session:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -60,7 +61,6 @@ def clean_price(raw_price: str) -> float | None:
         return float(number_str)
     except ValueError:
         return None
-
 
 def parse_book_card(book: Tag, base_url: str) -> dict | None:
     title = safe_attr(book, "h3 a", "title") or safe_text(book, "h3 a")
@@ -207,7 +207,6 @@ def get_resume_url(db_path: Path, default_url: str) -> str:
         ).fetchone()
     return row[0] if row and row[0] else default_url
 
-
 def save_checkpoint(db_path: Path, items: list[dict], next_url: str | None) -> None:
     with sqlite3.connect(db_path) as conn:
         if items:
@@ -233,12 +232,88 @@ def save_checkpoint(db_path: Path, items: list[dict], next_url: str | None) -> N
         else:
             conn.execute("DELETE FROM state WHERE key = 'next_url'")
 
+def format_excel(file_path: Path, max_col_width: int = 50) -> None:
+    wb = load_workbook(file_path)
+    ws = wb.active
+    if ws is None:
+        return
+
+    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True, size=11)
+    zebra_fill = PatternFill(start_color="EDF2F8", end_color="EDF2F8", fill_type="solid")
+    thin_side = Side(style="thin", color="D9D9D9")
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    in_stock_fill = PatternFill(start_color="E2EFDA", end_color="E2EFDA", fill_type="solid")
+    in_stock_font = Font(color="375623", bold=True)
+    out_stock_fill = PatternFill(start_color="FCE4D6", end_color="FCE4D6", fill_type="solid")
+    out_stock_font = Font(color="9C0006", bold=True)
+    link_font = Font(color="0563C1", underline="single")
+
+    for cell in ws[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = cell_border
+
+    ws.row_dimensions[1].height = 28
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+
+    headers = {str(cell.value): idx for idx, cell in enumerate(ws[1], start=1)}
+
+    for row_idx, row in enumerate(ws.iter_rows(min_row=2), start=2):
+        is_even = row_idx % 2 == 0
+        for cell in row:
+            cell.border = cell_border
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+            if is_even:
+                cell.fill = zebra_fill
+
+        for col_name, col_idx in headers.items():
+            if "price" in col_name.lower():
+                price_cell = ws.cell(row=row_idx, column=col_idx)
+                if isinstance(price_cell.value, (int, float)):
+                    price_cell.number_format = "£#,##0.00"
+                    price_cell.alignment = Alignment(horizontal="right", vertical="center")
+
+        if "availability" in headers:
+            avail_cell = ws.cell(row=row_idx, column=headers["availability"])
+            val = str(avail_cell.value or "").lower()
+            avail_cell.alignment = Alignment(horizontal="center", vertical="center")
+            if "out of stock" in val or "немає" in val:
+                avail_cell.fill = out_stock_fill
+                avail_cell.font = out_stock_font
+            elif "in stock" in val or "наявності" in val:
+                avail_cell.fill = in_stock_fill
+                avail_cell.font = in_stock_font
+
+        if "url" in headers:
+            url_cell = ws.cell(row=row_idx, column=headers["url"])
+            url_val = str(url_cell.value or "")
+            if url_val.startswith("http"):
+                url_cell.hyperlink = url_val
+                url_cell.font = link_font
+
+    for col in ws.columns:
+        col_idx = col[0].column
+        if col_idx is None:
+            continue
+        col_letter = get_column_letter(col_idx)
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws.column_dimensions[col_letter].width = min(max_len + 4, max_col_width)
+
+    wb.save(file_path)
 
 def export_data(db_path: Path, scraped_in_session: int) -> None:
     output_dir = db_path.parent
     with sqlite3.connect(db_path) as conn:
         df = pd.read_sql_query(
-            "SELECT title, price_gbp, availability, url FROM items",
+            """
+            SELECT title, price_gbp, availability, url
+            FROM items
+            ORDER BY availability ASC, price_gbp ASC
+            """,
             conn,
         )
 
@@ -247,13 +322,15 @@ def export_data(db_path: Path, scraped_in_session: int) -> None:
         return
 
     df.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
-    df.to_excel(output_dir / "all_books.xlsx", index=False)
+
+    excel_path = output_dir / "all_books.xlsx"
+    df.to_excel(excel_path, index=False)
+    format_excel(excel_path)
 
     print("\n--- Scraping Summary ---")
     print(f"Items processed in this run: {scraped_in_session}")
     print(f"Total unique records in DB: {len(df)}")
     print(f"Files exported to '{output_dir}/' (CSV, Excel, SQLite).")
-
 
 if __name__ == "__main__":
     START_URL = "https://books.toscrape.com/"
