@@ -23,6 +23,7 @@ USER_AGENTS = [
 PROXIES_LIST: list[str] = []
 CACHE_DIR = Path("data") / "html_cache"
 USE_CACHE = True
+DB_PATH = Path("data") / "all_books.db"
 
 def create_session() -> requests.Session:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -99,10 +100,6 @@ def get_cache_path(url: str, cache_dir: Path = CACHE_DIR) -> Path:
     url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
     return cache_dir / f"{url_hash}.html"
 
-def get_cache_path(url: str, cache_dir: Path = CACHE_DIR) -> Path:
-    url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
-    return cache_dir / f"{url_hash}.html"
-
 def fetch_page(
     session: requests.Session,
     url: str,
@@ -150,7 +147,7 @@ def fetch_page(
             html = response.text
 
             if use_cache:
-                CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                cache_file.parent.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(html, encoding="utf-8")
 
             time.sleep(random.uniform(1.5, 3.5))
@@ -207,8 +204,6 @@ def scrape_books(db_path: Path, start_url: str) -> int:
         current_url = next_url
 
     return total_scraped
-
-DB_PATH = Path("data") / "all_books.db"
 
 def init_db(db_path: Path) -> None:
     db_path.parent.mkdir(exist_ok=True)
