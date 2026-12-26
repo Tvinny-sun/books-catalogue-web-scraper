@@ -7,6 +7,8 @@ from pathlib import Path
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from urllib.parse import urljoin
+import re
+
 
 def create_session() -> requests.Session:
   session = requests.Session()
@@ -39,6 +41,24 @@ def safe_attr(element: Tag, selector: str, attr: str, default: str = "") -> str:
     value = found.get(attr)
     return str(value).strip() if value else default
 
+def clean_price(raw_price: str) -> float | None:
+    if not raw_price:
+        return None
+
+    cleaned = re.sub(r"[\s\xa0\u202f]+", "", raw_price)
+    match = re.search(r"\d+(?:[.,]\d+)?", cleaned)
+
+    if not match:
+        return None
+
+    number_str = match.group(0).replace(",", ".")
+
+    try:
+        return float(number_str)
+    except ValueError:
+        return None
+
+
 def parse_book_card(book: Tag, base_url: str) -> dict | None:
     title = safe_attr(book, "h3 a", "title") or safe_text(book, "h3 a")
     relative_url = safe_attr(book, "h3 a", "href")
@@ -47,8 +67,8 @@ def parse_book_card(book: Tag, base_url: str) -> dict | None:
         return None
 
     book_url = urljoin(base_url, relative_url)
-    price_text = safe_text(book, "p.price_color", default="0")
-    price = float(price_text.replace("£", "").strip())
+    price_text = safe_text(book, "p.price_color")
+    price = clean_price(price_text)
     availability = safe_text(book, "p.instock.availability", default="Unknown")
 
     return {
