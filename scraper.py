@@ -12,6 +12,7 @@ import urllib3
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.cell.cell import Cell
 from bs4 import BeautifulSoup, Tag
 
 USER_AGENTS = [
@@ -315,7 +316,7 @@ def format_excel(file_path: Path, max_col_width: int = 50) -> None:
         if "url" in headers:
             url_cell = ws.cell(row=row_idx, column=headers["url"])
             url_val = str(url_cell.value or "")
-            if url_val.startswith("http"):
+            if url_val.startswith("http") and isinstance(url_cell, Cell):
                 url_cell.hyperlink = url_val
                 url_cell.font = link_font
 
