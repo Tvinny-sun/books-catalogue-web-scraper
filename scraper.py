@@ -21,10 +21,21 @@ USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
 ]
 
-PROXIES_LIST: list[str] = []
-CACHE_DIR = Path("data") / "html_cache"
+BASE_URL = "https://books.toscrape.com/"
+MAX_PAGES = 1000
+REQUEST_TIMEOUT = 15
+MAX_BAN_RETRIES = 3
+DELAY_RANGE = (1.5, 3.5)
+
 USE_CACHE = True
-DB_PATH = Path("data") / "all_books.db"
+DATA_DIR = Path("data")
+CACHE_DIR = DATA_DIR / "html_cache"
+DB_PATH = DATA_DIR / "all_books.db"
+CSV_FILENAME = "all_books.csv"
+EXCEL_FILENAME = "all_books.xlsx"
+MAX_EXCEL_COL_WIDTH = 50
+
+PROXIES_LIST: list[str] = []
 
 def create_session() -> requests.Session:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -105,7 +116,7 @@ def fetch_page(
     session: requests.Session,
     url: str,
     proxies_list: list[str] | None = None,
-    max_ban_retries: int = 3,
+    max_ban_retries: int = MAX_BAN_RETRIES,
     use_cache: bool = False,
 ) -> str | None:
     cache_file = get_cache_path(url)
@@ -119,7 +130,7 @@ def fetch_page(
         proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else None
 
         try:
-            response = session.get(url, timeout=15, verify=False, proxies=proxies)
+            response = session.get(url, timeout=REQUEST_TIMEOUT, verify=False, proxies=proxies)
 
             if response.status_code == 404:
                 print("Page not found (404). Stopping.")
@@ -151,7 +162,7 @@ def fetch_page(
                 cache_file.parent.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(html, encoding="utf-8")
 
-            time.sleep(random.uniform(1.5, 3.5))
+            time.sleep(random.uniform(*DELAY_RANGE))
             return html
 
         except requests.RequestException as e:
@@ -170,7 +181,7 @@ def scrape_books(db_path: Path, start_url: str) -> int:
 
     visited_urls: set[str] = set()
     page_count = 0
-    max_pages = 1000
+    max_pages = MAX_PAGES
     total_scraped = 0
 
     while current_url and page_count < max_pages:
@@ -257,7 +268,7 @@ def save_checkpoint(db_path: Path, items: list[dict], next_url: str | None) -> N
         else:
             conn.execute("DELETE FROM state WHERE key = 'next_url'")
 
-def format_excel(file_path: Path, max_col_width: int = 50) -> None:
+def format_excel(file_path: Path, max_col_width: int = MAX_EXCEL_COL_WIDTH) -> None:
     wb = load_workbook(file_path)
     ws = wb.active
     if ws is None:
@@ -346,9 +357,9 @@ def export_data(db_path: Path, scraped_in_session: int) -> None:
         print("No data in database to export.")
         return
 
-    df.to_csv(output_dir / "all_books.csv", index=False, encoding="utf-8-sig")
+    df.to_csv(output_dir / CSV_FILENAME, index=False, encoding="utf-8-sig")
 
-    excel_path = output_dir / "all_books.xlsx"
+    excel_path = output_dir / EXCEL_FILENAME
     df.to_excel(excel_path, index=False)
     format_excel(excel_path)
 
@@ -358,8 +369,7 @@ def export_data(db_path: Path, scraped_in_session: int) -> None:
     print(f"Files exported to '{output_dir}/' (CSV, Excel, SQLite).")
 
 if __name__ == "__main__":
-    START_URL = "https://books.toscrape.com/"
     init_db(DB_PATH)
-    scraped_count = scrape_books(DB_PATH, START_URL)
+    scraped_count = scrape_books(DB_PATH, BASE_URL)
     export_data(DB_PATH, scraped_count)
 
