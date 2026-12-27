@@ -1,3 +1,7 @@
 .venv/
 __pycache__/
-data/
+data/*.csv
+data/*.xlsx
+data/*.db
+!data/.gitkeep
+data/*html_cache
