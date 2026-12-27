@@ -82,3 +82,7 @@ Files exported to 'data/' (CSV, Excel, SQLite).
    ```bash
    python scraper.py
    ```
+   
+## Disclaimer
+
+This project was created strictly for educational and portfolio demonstration purposes. Always respect target websites' Terms of Service, `robots.txt` directives, and reasonable rate limits when running automated data extraction scripts.
