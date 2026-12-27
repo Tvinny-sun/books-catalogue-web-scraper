@@ -26,6 +26,23 @@ A production-ready Python web scraping template for extracting structured produc
 * **Pandas** — SQL querying and structured data export
 * **OpenPyXL** — automated commercial styling and formatting for Excel reports
 
+## Project Structure
+
+```text
+books-catalogue-web-scraper/
+├── assets/
+│   └── excel_preview.png   # Preview screenshot of the exported Excel file
+├── data/                   # Output directory for scraped data and cache
+│   ├── html_cache/         # Cached raw HTML pages (ignored by Git)
+│   ├── all_books.csv       # Exported dataset in CSV format (ignored by Git)
+│   ├── all_books.db        # SQLite database with scraped records (ignored by Git)
+│   └── all_books.xlsx      # Formatted Excel workbook (ignored by Git)
+├── scraper.py              # Main script to scrape, parse, and export book data
+├── requirements.txt        # Direct project dependencies
+├── LICENSE                 # Project license
+└── README.md               # Project documentation
+```
+
 ## Console Output
 ```text
 Scraping page 1: https://books.toscrape.com/
